@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Indoor COVID-19 Risk</title>
+    <!-- 1. Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 2. Use Inter font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        /* Custom slider thumb styles for better feel */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 8px;
+            background: #e5e7eb; /* gray-200 */
+            border-radius: 9999px;
+            outline: none;
+            opacity: 0.7;
+            transition: opacity .2s;
+        }
+        input[type="range"]:hover {
+            opacity: 1;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            background: #3b82f6; /* blue-500 */
+            border-radius: 9999px;
+            cursor: pointer;
+            border: 4px solid white;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 24px;
+            height: 24px;
+            background: #3b82f6; /* blue-500 */
+            border-radius: 9999px;
+            cursor: pointer;
+            border: 4px solid white;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        /* Print-specific styles */
+        @media print {
+            body {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+                margin: 0;
+                padding: 0;
+            }
+            /* Force print background colors */
+            .bg-blue-600 {
+                background-color: #2563eb !important;
+            }
+            .text-green-300 { color: #86efac !important; }
+            .text-yellow-300 { color: #fde047 !important; }
+            .text-orange-300 { color: #fdba74 !important; }
+            .text-red-300 { color: #fca5a5 !important; }
+
+            /* Ensure the main container is set for printing */
+            .print-container {
+                box-shadow: none !important;
+                border: none !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                padding: 0 !important;
+            }
+        }
+
+        /* Style for preset buttons */
+        .preset-btn {
+            @apply text-sm font-medium px-3 py-1 bg-gray-100 text-gray-700 rounded-full hover:bg-gray-200 transition-colors;
+        }
+        .preset-btn-active {
+            @apply bg-blue-100 text-blue-700 hover:bg-blue-200;
+        }
+
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4 print:bg-white">
+
+    <!-- Mobile App Container -->
+    <div class="bg-white w-full max-w-md mx-auto rounded-2xl shadow-xl p-6 space-y-6 print-container">
+        
+        <!-- Header -->
+        <div class="text-center">
+            <h1 class="text-2xl font-bold text-gray-800">Indoor Risk Calculator</h1>
+            <p class="text-sm text-gray-500 mt-1 print:hidden">Based on Anand et al. (2022) model</p>
+            <p class="hidden print:block text-sm text-gray-600 mt-1">Risk Assessment Report</p>
+        </div>
+
+        <!-- Risk Display -->
+        <div class="bg-blue-600 text-white rounded-xl p-6 flex flex-col items-center justify-center text-center shadow-lg">
+            <span class="text-sm font-medium uppercase tracking-wider opacity-80">Estimated Infection Risk</span>
+            <span id="risk-display" class="text-6xl font-extrabold my-2">0.1%</span>
+            <span id="risk-comment" class="text-sm font-medium opacity-90">Low Risk</span>
+        </div>
+
+        <!-- Print Button -->
+        <div class="print:hidden">
+            <button id="print-button" class="w-full bg-gray-200 text-gray-700 font-medium py-3 rounded-lg hover:bg-gray-300 transition-colors">
+                Print Report
+            </button>
+        </div>
+
+        <!-- Input Controls -->
+        <div class="space-y-5 pt-4">
+
+            <!-- Presets -->
+            <div class="print:hidden">
+                <label class="block text-sm font-medium text-gray-700 mb-2">Scenario Presets</label>
+                <div class="flex flex-wrap gap-2">
+                    <button id="preset-room" class="preset-btn">Typical Room</button>
+                    <button id="preset-car-closed" class="preset-btn">Car (Windows Closed)</button>
+                    <button id="preset-car-vented" class="preset-btn">Car (Windows Open)</button>
+                </div>
+            </div>
+            
+            <!-- Viral Load -->
+            <div>
+                <label for="viral-load" class="flex justify-between items-center text-sm font-medium text-gray-700">
+                    <span>Viral Load (RNA copies/mL)</span>
+                    <span id="viral-load-value" class="font-semibold text-blue-600">1.0e+7</span>
+                </label>
+                <input id="viral-load" type="range" min="5" max="12" value="7" step="0.1" class="w-full mt-2 print:hidden">
+                <div class="flex justify-between text-xs text-gray-500 mt-1 print:hidden">
+                    <span>1e+5</span>
+                    <span>1e+12</span>
+                </div>
+            </div>
+
+            <!-- Exposure Time -->
+            <div>
+                <label for="exposure-time" class="flex justify-between items-center text-sm font-medium text-gray-700">
+                    <span>Exposure Time (minutes)</span>
+                    <span id="exposure-time-value" class="font-semibold text-blue-600">30 min</span>
+                </label>
+                <input id="exposure-time" type="range" min="5" max="240" value="30" step="5" class="w-full mt-2 print:hidden">
+                <div class="flex justify-between text-xs text-gray-500 mt-1 print:hidden">
+                    <span>5 min</span>
+                    <span>240 min</span>
+                </div>
+            </div>
+
+            <!-- Room Volume -->
+            <div>
+                <label for="room-volume" class="flex justify-between items-center text-sm font-medium text-gray-700">
+                    <span>Room Volume (m³)</span>
+                    <span id="room-volume-value" class="font-semibold text-blue-600">50 m³</span>
+                </label>
+                <input id="room-volume" type="range" min="3" max="500" value="50" step="1" class="w-full mt-2 print:hidden">
+                <div class="flex justify-between text-xs text-gray-500 mt-1 print:hidden">
+                    <span>3 m³ (Car)</span>
+                    <span>500 m³ (Hall)</span>
+                </div>
+            </div>
+
+            <!-- Air Exchange Rate (AER) -->
+            <div>
+                <label for="aer" class="flex justify-between items-center text-sm font-medium text-gray-700">
+                    <span>Air Exchange Rate (AER, h⁻¹)</span>
+                    <span id="aer-value" class="font-semibold text-blue-600">1.0 h⁻¹</span>
+                </label>
+                <input id="aer" type="range" min="0.5" max="10" value="1.0" step="0.5" class="w-full mt-2 print:hidden">
+                <div class="flex justify-between text-xs text-gray-500 mt-1 print:hidden">
+                    <span>0.5 (Sealed)</span>
+                    <span>10.0 (Vented)</span>
+                </div>
+            </div>
+
+            <!-- Activity Level -->
+            <div>
+                <label for="activity" class="flex justify-between items-center text-sm font-medium text-gray-700 mb-2">
+                    <span>Activity of Infected Person</span>
+                    <span id="activity-value-print" class="hidden print:block font-semibold text-blue-600"></span>
+                </label>
+                <select id="activity" class="w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 print:hidden">
+                    <!-- Emission rates (S0) from Table 1 -->
+                    <option value="14">Breathing</option>
+                    <option value="270" selected>Speaking</option>
+                    <option value="28">Coughing (Intermittent)</option>
+                </select>
+            </div>
+
+            <!-- Mask Scenario -->
+            <div>
+                <label for="mask-scenario" class="flex justify-between items-center text-sm font-medium text-gray-700 mb-2">
+                    <span>Mask / Protection Scenario</span>
+                    <span id="mask-value-print" class="hidden print:block font-semibold text-blue-600"></span>
+                </label>
+                <select id="mask-scenario" class="w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 print:hidden">
+                    <!-- Values are (PF1 * PF2) -->
+                    <!-- PF1 = Source, PF2 = Receiver -->
+                    <!-- No Mask = 1.0, Surgical (Source=0.3, Receiver=0.7), N95 (Source=0.05, Receiver=0.05) -->
+                    <option value="1.0" selected>No Masks (Base Risk)</option>
+                    <option value="0.21">Both Wear Surgical (0.3 * 0.7)</option>
+                    <option value="0.0025">Both Wear N95 (0.05 * 0.05)</option>
+                    <option value="0.7">Only Healthy Wears Surgical (1.0 * 0.7)</option>
+                    <option value="0.05">Only Healthy Wears N95 (1.0 * 0.05)</option>
+                    <option value="0.3">Only Infected Wears Surgical (0.3 * 1.0)</option>
+                    <option value="0.05">Only Infected Wears N95 (0.05 * 1.0)</option>
+                </select>
+            </div>
+
+        </div>
+
+        <!-- Disclaimer -->
+        <div class="pt-4 border-t border-gray-200 print:hidden">
+            <p class="text-xs text-gray-500 text-center">
+                <strong>Disclaimer:</strong> This is an *illustrative model* for educational purposes,
+                based on the principles in Anand et al. (2022). It is **not** a substitute for
+                a formal scientific assessment or medical advice. Risk is simplified and
+                factors like humidity, particle decay, etc., are not included.
+            </p>
+        </div>
+
+    </div>
+
+    <script>
+        // --- Get DOM Elements ---
+        const sliders = document.querySelectorAll('input[type="range"]');
+        const activitySelect = document.getElementById('activity');
+        const maskSelect = document.getElementById('mask-scenario'); // New
+        
+        const viralLoadSlider = document.getElementById('viral-load');
+        const exposureTimeSlider = document.getElementById('exposure-time');
+        const roomVolumeSlider = document.getElementById('room-volume');
+        const aerSlider = document.getElementById('aer');
+        
+        const viralLoadValue = document.getElementById('viral-load-value');
+        const exposureTimeValue = document.getElementById('exposure-time-value');
+        const roomVolumeValue = document.getElementById('room-volume-value');
+        const aerValue = document.getElementById('aer-value');
+        const activityValuePrint = document.getElementById('activity-value-print');
+        const maskValuePrint = document.getElementById('mask-value-print'); // New
+        
+        const riskDisplay = document.getElementById('risk-display');
+        const riskComment = document.getElementById('risk-comment');
+        const printButton = document.getElementById('print-button');
+
+        // Preset Buttons
+        const presetRoomBtn = document.getElementById('preset-room');
+        const presetCarClosedBtn = document.getElementById('preset-car-closed');
+        const presetCarVentedBtn = document.getElementById('preset-car-vented');
+        const presetButtons = [presetRoomBtn, presetCarClosedBtn, presetCarVentedBtn];
+
+        // --- Heuristic Risk Calculation Function ---
+        function calculateRisk() {
+            // 1. Get values from controls
+            const logVL = parseFloat(viralLoadSlider.value); // 5 to 12
+            const viralLoad = Math.pow(10, logVL);
+            const exposureMinutes = parseFloat(exposureTimeSlider.value);
+            const roomVolume = parseFloat(roomVolumeSlider.value);
+            const aer = parseFloat(aerSlider.value);
+            const activityRate = parseFloat(activitySelect.value); // S0: 14, 28, or 270
+            const activityText = activitySelect.options[activitySelect.selectedIndex].text;
+            const pf_combined = parseFloat(maskSelect.value); // New (PF1 * PF2)
+            const maskText = maskSelect.options[maskSelect.selectedIndex].text; // New
+
+            // 2. Update value displays
+            viralLoadValue.textContent = `1.0e+${logVL.toFixed(0)}`;
+            exposureTimeValue.textContent = `${exposureMinutes} min`;
+            roomVolumeValue.textContent = `${roomVolume} m³`;
+            aerValue.textContent = `${aer.toFixed(1)} h⁻¹`;
+            activityValuePrint.textContent = activityText; 
+            maskValuePrint.textContent = maskText; // New
+
+            // --- Simplified Calculation (Inspired by Wells-Riley & paper) ---
+            
+            // S0 = Droplet emission rate (droplets/s) from activityRate
+            const S0 = activityRate; 
+            
+            // V = Room volume (m³)
+            const V = roomVolume;
+            
+            // AER = Air Exchange Rate (h⁻¹)
+            const lambda = aer / 3600; // AER in (s⁻¹)
+            
+            // C_ss = Steady-state droplet concentration (droplets/m³)
+            const C_ss = S0 / (lambda * V + 1e-6);
+
+            // q_B = Breathing rate of healthy person (10 lpm from paper)
+            const q_B = 0.000167; // 0.000167 m³/s
+
+            // N_d = Typical number of droplets inhaled
+            const t_expos = exposureMinutes * 60; // Exposure time in seconds
+            const N_d_unmasked = C_ss * q_B * t_expos;
+            
+            // --- NEW: Apply Mask Protection Factor ---
+            // This applies the combined (PF1 * PF2) factor
+            const N_d = N_d_unmasked * pf_combined;
+
+            // n_v = Average virions per droplet
+            const k_fudge = 1e-11; 
+            const n_v = viralLoad * k_fudge;
+
+            // P = Probability of infection (Double Poisson model from paper)
+            // R' = 1 - exp(-N_d * (1 - exp(-n_v)))
+            
+            let probability;
+            if (n_v < 1e-6) { 
+                probability = 1 - Math.exp(-N_d * n_v); // Use single Poisson
+            } else {
+                probability = 1 - Math.exp(-N_d * (1 - Math.exp(-n_v))); // Use double Poisson
+            }
+            
+            // Clamp probability
+            probability = Math.max(0, Math.min(0.999, probability));
+
+            // 3. Update the UI Display
+            const riskPercent = (probability * 100).toFixed(1);
+            riskDisplay.textContent = `${riskPercent}%`;
+
+            // Update comment
+            if (probability < 0.01) {
+                riskComment.textContent = "Very Low Risk";
+                riskDisplay.className = "text-6xl font-extrabold my-2 text-green-300";
+            } else if (probability < 0.10) {
+                riskComment.textContent = "Low Risk";
+                riskDisplay.className = "text-6xl font-extrabold my-2 text-yellow-300";
+            } else if (probability < 0.50) {
+                riskComment.textContent = "Medium Risk";
+                riskDisplay.className = "text-6xl font-extrabold my-2 text-orange-300";
+            } else {
+                riskComment.textContent = "High Risk";
+                riskDisplay.className = "text-6xl font-extrabold my-2 text-red-300";
+            }
+        }
+
+        // --- Update preset button highlights ---
+        function updatePresetButtons() {
+            const vol = parseFloat(roomVolumeSlider.value);
+            const aer = parseFloat(aerSlider.value);
+
+            // Reset all
+            presetButtons.forEach(btn => btn.classList.remove('preset-btn-active'));
+
+            if (vol === 50 && aer === 1.0) {
+                presetRoomBtn.classList.add('preset-btn-active');
+            } else if (vol === 4 && aer === 1.0) {
+                presetCarClosedBtn.classList.add('preset-btn-active');
+            } else if (vol === 4 && aer === 10.0) {
+                presetCarVentedBtn.classList.add('preset-btn-active');
+            }
+        }
+
+        // --- Event Listeners ---
+        sliders.forEach(slider => {
+            slider.addEventListener('input', () => {
+                calculateRisk();
+                updatePresetButtons();
+            });
+        });
+        activitySelect.addEventListener('change', calculateRisk);
+        maskSelect.addEventListener('change', calculateRisk); // New
+        printButton.addEventListener('click', () => {
+            window.print();
+        });
+
+        // Preset button logic
+        presetRoomBtn.addEventListener('click', () => {
+            roomVolumeSlider.value = "50";
+            aerSlider.value = "1.0";
+            calculateRisk();
+            updatePresetButtons();
+        });
+
+        presetCarClosedBtn.addEventListener('click', () => {
+            roomVolumeSlider.value = "4";
+            aerSlider.value = "1.0";
+            calculateRisk();
+            updatePresetButtons();
+        });
+
+        presetCarVentedBtn.addEventListener('click', () => {
+            roomVolumeSlider.value = "4";
+            aerSlider.value = "10.0";
+            calculateRisk();
+            updatePresetButtons();
+        });
+
+
+        // --- Initial Calculation ---
+        document.addEventListener('DOMContentLoaded', () => {
+            calculateRisk();
+            updatePresetButtons();
+        });
+
+    </script>
+</body>
+</html>
